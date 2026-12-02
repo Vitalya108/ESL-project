@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "nrfx_gpiote.h"
+#include "gpiote_utils.h"
 
 #include "nrf_delay.h"
 
@@ -18,8 +19,13 @@
 
 #include "nvmc_utils.h"
 
-int main(void)
-{
+#include "cli_utils.h"
+
+#include "app_usbd.h"
+
+#include "global_state.h"
+
+void global_init() {
     // logs initialization
     logs_init();
     NRF_LOG_INFO("Main function started");
@@ -31,34 +37,39 @@ int main(void)
     create_double_click_timer();
 
     // gpiote initialization
-    nrfx_gpiote_init();
-    nrfx_gpiote_in_config_t config = NRFX_GPIOTE_CONFIG_IN_SENSE_TOGGLE(true);
-    config.pull = NRF_GPIO_PIN_PULLUP;
-
-    // initialization switch 1 as gpiote in and enable event
-    nrfx_gpiote_in_init(SWITCH1_PIN, &config, switch1_handler);
-    nrfx_gpiote_in_event_enable(SWITCH1_PIN, true);
-
-    // nrfx initialization
+    init_gpiote_and_sw1_and_enable_event();
+    
+    // nrfx pwm initialization
     init_nrfx_pwm();
 
-    // color vars
-    uint16_t h;
-    uint8_t s;
-    uint8_t v;
+    // cdc acm port initialization
+    #if ESTC_USB_CLI_ENABLED
+        cli_init();
+    #endif
+}
 
-    if (load_color_from_flash(&h, &s, &v)) {
-        NRF_LOG_INFO("Colors loaded succesfully! h = %d, s = %d, v = %d. \n", h, s, v);
+int main(void)
+{
+    global_init();
+
+    
+    // color vars
+    // uint16_t h;
+    // uint8_t s;
+    // uint8_t v;
+
+    if (load_color_from_flash(&g_hue, &g_sat, &g_val)) {
+        NRF_LOG_INFO("Colors loaded succesfully! h = %d, s = %d, v = %d. \n", g_hue, g_sat, g_val);
     } else {
         NRF_LOG_INFO("No colors to load. \n");
-        h = 360 * 0.99;
-        s = 100;        
-        v = 100;
+        // g_hue = 360 * 0.99;
+        // g_sat = 100;        
+        // g_val = 100;
     }
     int current_brightness = 0; 
 
     // hsv color initialization
-    set_led_color_hsv(h, s, v);
+    set_led_color_hsv(g_hue, g_sat, g_val);
     int cur_mode = 0;
     int led1_blink_dir = 1;
     int led1_blink_speed = 0;
@@ -68,6 +79,11 @@ int main(void)
 
     while (true)
     {
+        while (app_usbd_event_queue_process())
+        {
+            /* Nothing to do */
+        }
+
         if (button_double_clicked) {
 
             button_double_clicked = false;
@@ -75,12 +91,13 @@ int main(void)
             cur_mode %= 4;
             set_led1_duty(0);
             
-            NRF_LOG_INFO("Button double clicked enter:\n \tcurrent mode: %d, current colors: h = %d, s = %d, v = %d\n", cur_mode, h, s, v);
+            NRF_LOG_INFO("Button double clicked enter:\n \tcurrent mode: %d, current colors: h = %d, s = %d, v = %d\n", cur_mode,
+                 g_hue, g_sat, g_val);
 
             switch (cur_mode) {
                 case 0: // no input
                     led1_blink_speed = 0;
-                    save_color_to_flash(h, s, v);
+                    save_color_to_flash(g_hue, g_sat, g_val);
                     NRF_LOG_INFO("Colors saved succesfuly in addres = 0x%X!\n", (uint32_t)APP_DATA_START_ADDR);
                     break;
                 case 1: // h selection
@@ -98,23 +115,23 @@ int main(void)
         else if (button_pressed) {
             switch (cur_mode) {
                 case 1: // h selection
-                    h++;
-                    h %= 360;
+                    g_hue++;
+                    g_hue %= 360;
                     break;
                 case 2: // s selection
-                    s += s_dir;
-                    if (s <= 0 || s >= 100) {
+                    g_sat += s_dir;
+                    if (g_sat <= 0 || g_sat >= 100) {
                         s_dir *= -1;
                     }
                     break;
                 case 3: // v selection
-                    v += v_dir;
-                    if (v <= 0 || v >= 100) {
+                    g_val += v_dir;
+                    if (g_val <= 0 || g_val >= 100) {
                         v_dir *= -1;
                     }
                     break;
             }
-            set_led_color_hsv(h, s, v);
+            set_led_color_hsv(g_hue, g_sat, g_val);
 
         }
         if (led1_blink_speed > 0) {

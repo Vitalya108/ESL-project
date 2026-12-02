@@ -1,8 +1,9 @@
-PROJECT_NAME     := blinky_pca10059_mbr
-TARGETS          := nrf52840_xxaa
-OUTPUT_DIRECTORY := _build
-DFU_PACKAGE      := $(OUTPUT_DIRECTORY)/nrf52840_xxaa.dfu
-DFU_PORT         ?= /dev/ttyACM0
+PROJECT_NAME          := blinky_pca10059_mbr
+TARGETS               := nrf52840_xxaa
+OUTPUT_DIRECTORY      := _build
+DFU_PACKAGE           := $(OUTPUT_DIRECTORY)/nrf52840_xxaa.dfu
+DFU_PORT              ?= /dev/ttyACM0
+ESTC_USB_CLI_ENABLED  ?= 1
 
 
 SDK_ROOT ?= /home/user/devel/esl-nsdk
@@ -18,6 +19,9 @@ SRC_FILES += \
   $(PROJ_DIR)/src/main.c \
   $(PROJ_DIR)/src/leds_switch.c \
   $(PROJ_DIR)/src/nvmc_utils.c \
+  $(PROJ_DIR)/src/cli_utils.c \
+  $(PROJ_DIR)/src/gpiote_utils.c \
+  $(PROJ_DIR)/src/global_state.c \
   $(PROJ_DIR)/src/interrupts.c \
   $(PROJ_DIR)/src/hsv.c \
   $(PROJ_DIR)/src/app_timer_utils.c \
@@ -65,6 +69,7 @@ SRC_FILES += \
 
 # Include folders common to all targets
 INC_FOLDERS += \
+  $(SDK_ROOT)/components/libraries/usbd/class/cdc/acm \
   $(PROJ_DIR)/include \
   $(SDK_ROOT)/components \
   $(SDK_ROOT)/modules/nrfx/mdk \
@@ -112,6 +117,7 @@ OPT = -O3 -g3
 
 # C flags common to all targets
 CFLAGS += $(OPT)
+CFLAGS += -DESTC_USB_CLI_ENABLED=$(ESTC_USB_CLI_ENABLED)
 CFLAGS += -DNRFX_NVMC_ENABLED=1
 CFLAGS += -DUSE_APP_CONFIG
 CFLAGS += -DBOARD_PCA10059

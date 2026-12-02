@@ -26,3 +26,38 @@ void hsv_to_rgb(uint16_t h, uint8_t s, uint8_t v, uint8_t *r, uint8_t *g, uint8_
     default: *r = V; *g = p; *b = q; break;
     }
 }
+
+void rgb_to_hsv(uint8_t r, uint8_t g, uint8_t b, uint16_t *h, uint8_t *s, uint8_t *v) {
+    uint8_t max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    uint8_t min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    uint8_t delta = max - min;
+
+    *v = (uint8_t)((max * 100 + 127) / 255);
+
+    if (max == 0) {
+        *s = 0;
+        *h = 0;
+        return;
+    }
+
+    *s = (uint8_t)((delta * 100 + (max / 2)) / max);
+
+    if (delta == 0) {
+        *h = 0;
+        return;
+    }
+
+    int hue;
+    if (max == r) {
+        hue = (60 * ((int)g - (int)b)) / delta;
+    } else if (max == g) {
+        hue = 120 + (60 * ((int)b - (int)r)) / delta;
+    } else {
+        hue = 240 + (60 * ((int)r - (int)g)) / delta;
+    }
+    if (hue < 0) {
+        hue += 360;
+    }
+
+    *h = (uint16_t)hue;
+}

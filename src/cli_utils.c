@@ -94,7 +94,7 @@ static void parse_cli_comand(char *string) {
             rgb_to_hsv(r, g, b, &g_hue, &g_sat, &g_val);
             set_led_color_rgb(r, g, b);
             
-            save_color_to_flash(g_hue, g_val, g_val);
+            save_color_to_flash(g_hue, g_sat, g_val);
             
             char response[64];
             snprintf(response, sizeof(response), "Color set to R=%d G=%d B=%d\r\n", r, g, b);
@@ -119,7 +119,7 @@ static void parse_cli_comand(char *string) {
             g_val = v;
             set_led_color_hsv(h, s, v);
             
-            save_color_to_flash(g_hue, g_val, g_val);
+            save_color_to_flash(g_hue, g_sat, g_val);
             
             char response[64];
             snprintf(response, sizeof(response), "Color set to H=%d S=%d V=%d\r\n", h, s, v);

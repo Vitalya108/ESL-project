@@ -1,7 +1,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "nrf.h"       // __WFE()
+#include "nrf.h"
 
 #include "nrfx_gpiote.h"
 #include "gpiote_utils.h"
@@ -25,6 +25,8 @@
 
 #include "global_state.h"
 
+#include "colors_db.h"
+
 void global_init() {
     // logs initialization
     logs_init();
@@ -47,6 +49,9 @@ void global_init() {
     #if ESTC_USB_CLI_ENABLED
         cli_init();
     #endif
+
+    // color database initialization
+    colors_db_init();
 
 }
 

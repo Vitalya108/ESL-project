@@ -27,6 +27,7 @@ SRC_FILES += \
   $(PROJ_DIR)/src/app_timer_utils.c \
   $(PROJ_DIR)/src/my_logs.c \
   $(PROJ_DIR)/src/nrfx_pwm_utils.c \
+  $(PROJ_DIR)/src/colors_db.c \
   $(SDK_ROOT)/modules/nrfx/drivers/src/nrfx_systick.c \
   $(SDK_ROOT)/modules/nrfx/drivers/src/nrfx_nvmc.c \
   $(SDK_ROOT)/modules/nrfx/drivers/src/nrfx_gpiote.c \

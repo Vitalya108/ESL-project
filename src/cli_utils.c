@@ -10,6 +10,8 @@
 
 #include "hsv.h"
 
+#include "colors_db.h"
+
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,6 +70,23 @@ static bool parse_and_validate(const char *str, int min, int max, int *result) {
     return true;
 }
 
+static void send_colors_error(int result) {
+    switch (result) {
+        case COLORS_BAD_NAME:
+            cli_send_string("Error: bad name (1-15 chars: letters, digits, _ or -)\r\n");
+            break;
+        case COLORS_EXISTS:
+            cli_send_string("Error: color with this name already exists\r\n");
+            break;
+        case COLORS_FULL:
+            cli_send_string("Error: no free space, max 10 colors\r\n");
+            break;
+        case COLORS_NOT_FOUND:
+            cli_send_string("Error: no color with this name\r\n");
+            break;
+    }
+}
+
 static void parse_cli_comand(char *string) {
 
     if (string[0] == '\0') return;
@@ -78,7 +97,13 @@ static void parse_cli_comand(char *string) {
     if (strcmp(cmd, "help") == 0) {
         cli_send_string("Supported commands:\r\n"
                     "RGB <red> <green> <blue>\r\n"
-                    "HSV <hue> <saturation> <value>\r\n");
+                    "HSV <hue> <saturation> <value>\r\n"
+                    "add_rgb_color <r> <g> <b> <color_name>\r\n"
+                    "add_hsv_color <h> <s> <v> <color_name>\r\n"
+                    "add_current_color <color_name>\r\n"
+                    "del_color <color_name>\r\n"
+                    "apply_color <color_name>\r\n"
+                    "list_colors\r\n");
     } 
     else if (strcmp(cmd, "RGB") == 0) {
         char *r_str = strtok(NULL, " ");
@@ -126,6 +151,121 @@ static void parse_cli_comand(char *string) {
             cli_send_string(response);
         } else {
             cli_send_string("Error: Invalid HSV values. Hue: 0-360, S/V: 0-100\r\n");
+        }
+    }
+    else if (strcmp(cmd, "add_rgb_color") == 0) {
+        char *r_str = strtok(NULL, " ");
+        char *g_str = strtok(NULL, " ");
+        char *b_str = strtok(NULL, " ");
+        char *name = strtok(NULL, " ");
+
+        int r, g, b;
+
+        if (name != NULL &&
+            parse_and_validate(r_str, 0, 255, &r) &&
+            parse_and_validate(g_str, 0, 255, &g) &&
+            parse_and_validate(b_str, 0, 255, &b)) {
+
+            int result = colors_db_add(name, r, g, b);
+            if (result == COLORS_OK) {
+                cli_send_string("Color saved\r\n");
+            } else {
+                send_colors_error(result);
+            }
+        } else {
+            cli_send_string("Error: add_rgb_color <r 0-255> <g 0-255> <b 0-255> <color_name>\r\n");
+        }
+    }
+    else if (strcmp(cmd, "add_hsv_color") == 0) {
+        char *h_str = strtok(NULL, " ");
+        char *s_str = strtok(NULL, " ");
+        char *v_str = strtok(NULL, " ");
+        char *name = strtok(NULL, " ");
+
+        int h, s, v;
+
+        if (name != NULL &&
+            parse_and_validate(h_str, 0, 360, &h) &&
+            parse_and_validate(s_str, 0, 100, &s) &&
+            parse_and_validate(v_str, 0, 100, &v)) {
+
+            uint8_t r, g, b;
+            hsv_to_rgb(h, s, v, &r, &g, &b);
+
+            int result = colors_db_add(name, r, g, b);
+            if (result == COLORS_OK) {
+                cli_send_string("Color saved\r\n");
+            } else {
+                send_colors_error(result);
+            }
+        } else {
+            cli_send_string("Error: add_hsv_color <h 0-360> <s 0-100> <v 0-100> <color_name>\r\n");
+        }
+    }
+    else if (strcmp(cmd, "add_current_color") == 0) {
+        char *name = strtok(NULL, " ");
+
+        if (name != NULL) {
+            uint8_t r, g, b;
+            hsv_to_rgb(g_hue, g_sat, g_val, &r, &g, &b);
+
+            int result = colors_db_add(name, r, g, b);
+            if (result == COLORS_OK) {
+                cli_send_string("Color saved\r\n");
+            } else {
+                send_colors_error(result);
+            }
+        } else {
+            cli_send_string("Error: add_current_color <color_name>\r\n");
+        }
+    }
+    else if (strcmp(cmd, "del_color") == 0) {
+        char *name = strtok(NULL, " ");
+
+        if (name != NULL) {
+            int result = colors_db_del(name);
+            if (result == COLORS_OK) {
+                cli_send_string("Color deleted\r\n");
+            } else {
+                send_colors_error(result);
+            }
+        } else {
+            cli_send_string("Error: del_color <color_name>\r\n");
+        }
+    }
+    else if (strcmp(cmd, "apply_color") == 0) {
+        char *name = strtok(NULL, " ");
+
+        if (name != NULL) {
+            const saved_color_t *c = colors_db_find(name);
+
+            if (c != NULL) {
+                rgb_to_hsv(c->r, c->g, c->b, &g_hue, &g_sat, &g_val);
+                set_led_color_rgb(c->r, c->g, c->b);
+
+                save_color_to_flash(g_hue, g_sat, g_val);
+
+                cli_send_string("Color applied\r\n");
+            } else {
+                send_colors_error(COLORS_NOT_FOUND);
+            }
+        } else {
+            cli_send_string("Error: apply_color <color_name>\r\n");
+        }
+    }
+    else if (strcmp(cmd, "list_colors") == 0) {
+        if (g_colors.count == 0) {
+            cli_send_string("No saved colors\r\n");
+        } else {
+            static char list[512];
+            int len = snprintf(list, sizeof(list), "Saved colors: %d\r\n", (int)g_colors.count);
+
+            for (uint32_t i = 0; i < g_colors.count; i++) {
+                saved_color_t *c = &g_colors.colors[i];
+                len += snprintf(list + len, sizeof(list) - len, "%d. %s R=%d G=%d B=%d\r\n",
+                                (int)(i + 1), c->name, c->r, c->g, c->b);
+            }
+            cli_send_string(list);
         }
     }
     else {

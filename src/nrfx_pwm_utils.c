@@ -21,7 +21,6 @@ void init_nrfx_pwm() {
     config.output_pins[1] = G_LED_PIN | NRFX_PWM_PIN_INVERTED;
     config.output_pins[2] = B_LED_PIN | NRFX_PWM_PIN_INVERTED;
     config.output_pins[3] = LED1_PIN | NRFX_PWM_PIN_INVERTED;
-    // config.output_pins[3] = NRFX_PWM_PIN_NOT_USED;
 
     config.load_mode = NRF_PWM_LOAD_INDIVIDUAL;
 
